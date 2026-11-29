@@ -1,0 +1,77 @@
+
+=== GE J85-GE-5 (turbojet) | M0 = 0.00, h = 0.0 km ===
+Station data (real): Tt2=288 K  Tt3=540 K  Tt4=1166 K  Tt5=947 K  Pt3/P0=6.79  Pt5/P0=2.46  nozzle choked
+Quantity                             Ideal          Real
+Specific thrust [N s/kg]          754.2136      665.0617
+TSFC [g/(kN s)]                    20.6593       29.4619
+Fuel-air ratio f                    0.0156        0.0196
+Thermal efficiency                  0.4265        0.2586
+Propulsive efficiency               0.0000        0.0000
+Overall efficiency                  0.0000        0.0000
+Airflow 20.00 kg/s (constant corrected flow, 20 kg/s at SLS)  ->  net thrust 13.30 kN (2990 lbf)
+
+=== GE J85-GE-5 (turbojet) | M0 = 0.85, h = 10.0 km ===
+Station data (real): Tt2=255 K  Tt3=479 K  Tt4=1166 K  Tt5=973 K  Pt3/P0=10.89  Pt5/P0=4.46  nozzle choked
+Quantity                             Ideal          Real
+Specific thrust [N s/kg]          632.8286      566.3334
+TSFC [g/(kN s)]                    26.7412       37.2818
+Fuel-air ratio f                    0.0169        0.0211
+Thermal efficiency                  0.4989        0.3293
+Propulsive efficiency               0.4459        0.4845
+Overall efficiency                  0.2224        0.1595
+Airflow 8.89 kg/s (constant corrected flow, 20 kg/s at SLS)  ->  net thrust 5.03 kN (1132 lbf)
+
+Computing sweeps ...
+
+========== MAXIMUM EFFICIENCY LOCUS ==========
+
+Thermal efficiency
+Altitude(km)  Mach at Max    Maximum
+         0.0        1.192     0.3085
+         3.0        1.262     0.3239
+         6.0        1.326     0.3370
+         8.0        1.368     0.3445
+        10.0        1.408     0.3513
+        11.0        1.427     0.3544
+        12.0        1.427     0.3544
+
+Overall efficiency
+Altitude(km)  Mach at Max    Maximum
+         0.0        1.540     0.2391
+         3.0        1.642     0.2493
+         6.0        1.745     0.2572
+         8.0        1.815     0.2612
+        10.0        1.886     0.2644
+        11.0        1.923     0.2658
+        12.0        1.923     0.2658
+
+Building figures ...
+
+Selected sweep results (real cycle)
+ h[km]    M0  F_s[Ns/kg]  TSFC[g/kNs]   eta_th    eta_p    eta_o   F[kN]
+     0   0.0       665.1        29.46    0.259    0.000    0.000   13.30
+     0   0.5       525.2        36.04    0.275    0.401    0.110   12.16
+     0   0.8       458.0        39.05    0.294    0.554    0.163   13.15
+     0   1.2       360.8        43.63    0.309    0.709    0.219   15.29
+     0   1.6       238.7        53.41    0.283    0.841    0.238   15.88
+     0   2.0        89.2        99.73    0.163    0.978    0.159    9.63
+     5   0.0       712.3        29.63    0.275    0.000    0.000    8.06
+     5   0.5       581.1        35.29    0.292    0.363    0.106    7.62
+     5   0.8       518.6        37.76    0.312    0.508    0.159    8.43
+     5   1.2       428.8        41.24    0.332    0.657    0.218   10.28
+     5   1.6       316.7        47.45    0.323    0.783    0.253   11.93
+     5   2.0       181.1        64.10    0.259    0.903    0.234   11.06
+    10   0.0       755.1        29.94    0.288    0.000    0.000    4.48
+    10   0.5       633.3        34.89    0.305    0.328    0.100    4.35
+    10   0.8       575.8        36.96    0.326    0.465    0.151    4.90
+    10   1.2       493.6        39.77    0.348    0.607    0.211    6.20
+    10   1.6       391.4        44.23    0.348    0.728    0.253    7.72
+    10   2.0       268.4        53.38    0.312    0.840    0.262    8.58
+    11   0.0       763.2        30.02    0.290    0.000    0.000    3.93
+    11   0.5       643.3        34.83    0.308    0.322    0.099    3.84
+    11   0.8       586.9        36.84    0.328    0.456    0.150    4.34
+    11   1.2       506.3        39.54    0.350    0.597    0.209    5.53
+    11   1.6       406.0        43.75    0.352    0.717    0.252    6.96
+    11   2.0       285.5        52.08    0.320    0.827    0.265    7.93
+
+Figures and CSV files saved in ./task2_results/  -  close the windows to exit.

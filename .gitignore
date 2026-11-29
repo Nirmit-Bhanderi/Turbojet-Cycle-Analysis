@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+code/task2_results/
+code/code_vs_enginesim.csv
+code/code_vs_enginesim.xlsx
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+.DS_Store

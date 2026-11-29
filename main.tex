@@ -1,0 +1,580 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------------------
+% Packages
+% ---------------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc}
+\usepackage[colorlinks=true, urlcolor=blue!80, linkcolor=black, citecolor=black]{hyperref}
+\usepackage{setspace}
+\setstretch{1.08}
+\setlength{\parskip}{0.35em}
+
+\graphicspath{{figures/}}
+
+% Float placement: let figures and tables share pages with text, and stack
+% floats from the top (instead of spreading them out) when a page has only floats
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt plus 4pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+
+% Code listing style
+\definecolor{codebg}{RGB}{248,248,246}
+\definecolor{codecomment}{RGB}{110,110,105}
+\definecolor{codekw}{RGB}{28,92,171}
+\definecolor{codestr}{RGB}{160,70,20}
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecomment}\itshape,
+  stringstyle=\color{codestr},
+  backgroundcolor=\color{codebg},
+  numbers=left, numberstyle=\tiny\color{codecomment}, numbersep=6pt,
+  frame=single, rulecolor=\color{black!20},
+  breaklines=true, showstringspaces=false, columns=fullflexible,
+  xleftmargin=1.5em, framexleftmargin=1.5em
+}
+
+% Short-hands
+\newcommand{\mdot}{\dot m}
+
+% ---------------------------------------------------------------------------
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% Title page
+% ---------------------------------------------------------------------------
+\begin{titlepage}
+  \centering
+  \vspace*{2.0cm}
+  {\scshape \textbf{AE 203 Course Assignment} \par}
+  \vspace{0.8cm}
+  {\huge\bfseries Cycle Analysis of a Turbojet Engine \par}
+  \vspace{0.6cm}
+  \rule{0.5\linewidth}{0.6pt}\par
+  \vspace{0.6cm}
+  {\Large \textbf{General Electric J85-GE-5} \par}
+  \vspace{0.5cm}
+  {\large \textbf{Task 2:} Performance vs flight Mach number $M_0$ and altitude \par}
+  \vspace{0.6cm}
+  \rule{0.5\linewidth}{0.6pt}\par
+  \vspace{3.5cm}
+  {\large\bfseries Group 1 \par}
+  \vspace{0.5cm}
+  \begin{tabular}{c}
+    Aishashwini \\[0.25em]
+    Aditya Misra \\[0.25em]
+    Vikas S. \\[0.25em]
+    Nirmit Bhanderi \\[0.25em]
+\end{tabular}
+\vfill
+{\large November 2026 \par}
+\end{titlepage}
+\section{Introduction}
+% ---------------------------------------------------------------------------
+The objective of this assignment is to write a cycle-analysis code for a turbojet engine, apply it to a real engine, and study how the engine performance changes with flight Mach number $M_0$ and altitude $h$ (Task~2). The outputs required are the specific thrust $F_s=F/\mdot_a$, the thrust-specific fuel consumption (TSFC), and the thermal, propulsive and overall efficiencies. The code is compared with NASA's online engine simulator EngineSim~\cite{enginesim}.
+
+The report is organised as follows. Section~\ref{sec:engine} describes the chosen engine and the data used. Section~\ref{sec:method} gives the cycle model, the algorithm flow chart and the code. Section~\ref{sec:idealreal} compares the ideal and real cycles. Section~\ref{sec:param} presents the parametric and sensitivity results for the real cycle. Section~\ref{sec:validation} compares the code with EngineSim and with published engine data, and Section~\ref{sec:discussion} discusses the results.
+
+% ---------------------------------------------------------------------------
+\section{Chosen engine: GE J85-GE-5}
+\label{sec:engine}
+% ---------------------------------------------------------------------------
+The General Electric J85 is a small single-spool turbojet developed in the 1950s. The J85-GE-5 variant powers the Northrop T-38 Talon supersonic trainer. It has an 8-stage axial compressor driven by a 2-stage axial turbine, an annular combustor, an afterburner and a variable-area exhaust nozzle. In this work the engine is analysed with the afterburner off, so the exhaust is treated as a simple convergent nozzle.
+
+A schematic of the engine with the station numbering used in the analysis is shown in Fig.~\ref{fig:sketch}. The published data are listed in Table~\ref{tab:engine}, and the values used as inputs to the code are listed in Table~\ref{tab:inputs}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{engine_sketch.png}
+    \caption{Schematic of the J85-GE-5 (not to scale) with the station numbers used in the cycle analysis: 0 free stream, 2 compressor face, 3 compressor exit, 4 turbine inlet, 5 turbine exit, 9 nozzle exit.}
+    \label{fig:sketch}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Published data for the J85-GE-5 and closely related variants.}
+\label{tab:engine}
+\small
+\begin{tabular}{lll}
+\toprule
+Quantity & Value & Source \\
+\midrule
+Type & Single-spool afterburning turbojet & \cite{wiki} \\
+Compressor / turbine & 8-stage axial / 2-stage axial & \cite{mattingly_design,wiki} \\
+Combustor & Annular & \cite{wiki} \\
+Air mass flow (SLS) & 44 lb/s (20.0 kg/s) & \cite{mattingly_design} \\
+Overall pressure ratio & 7 & \cite{mattingly_design} \\
+Turbine inlet temperature & 1640\,$^\circ$F (1166 K) & \cite{mattingly_design} \\
+Max.\ thrust, afterburner on & 3850 lbf (17.1 kN) & \cite{mattingly_design,wiki} \\
+Max.\ thrust, afterburner off & 2050--2850 lbf (9.1--12.7 kN) & \cite{wiki,dtic,usaf} \\
+Maximum diameter & 20.4 in (0.52 m) & \cite{mattingly_design} \\
+Length & 109.1 in (2.77 m) & \cite{mattingly_design} \\
+Dry weight & 584 lb (265 kg) & \cite{mattingly_design} \\
+Non-afterburning version (J85-GE-17) & 2850 lbf, SFC 0.99 lb/(lbf\,h) & \cite{mattingly_design} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The data in Table~\ref{tab:engine} were collected from the sources cited in the last column. Where the sources give different values, as for the dry thrust, the full range is listed. The J85-GE-17 is included because it has the same core as the -5 but no afterburner, so its published thrust and SFC are used to check the dry performance in Section~\ref{sec:validation}.
+
+The component efficiencies of the J85 are not given in any of these sources. The values in Table~\ref{tab:inputs} are typical of turbojets of this period~\cite{mattingly_elements} and are treated as assumptions. Their effect on the results is shown in Section~\ref{sec:sens}.
+
+\begin{table}[htbp]
+\centering
+\caption{Inputs used in the cycle code.}
+\label{tab:inputs}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lll@{\hspace{1.8em}}lll}
+\toprule
+Parameter & Symbol & Value & Parameter & Symbol & Value \\
+\midrule
+Air mass flow (SLS) & $\mdot_a$ & 20 kg/s & Burner efficiency & $\eta_b$ & 0.98 \\
+Compressor pressure ratio & $\pi_c$ & 7.0 & Burner pressure ratio & $\pi_b$ & 0.95 \\
+Turbine inlet temperature & $T_{t4}$ & 1166 K & Mechanical efficiency & $\eta_m$ & 0.99 \\
+Max.\ inlet recovery & $\pi_{d,\max}$ & 0.97 & Nozzle efficiency & $\eta_n$ & 0.98 \\
+Compressor efficiency & $\eta_c$ & 0.85 & Fuel heating value & $Q_R$ & 42.8 MJ/kg \\
+Turbine efficiency & $\eta_t$ & 0.88 & Cold section & $\gamma_c,\ c_{pc}$ & 1.40, 1005 J/(kg\,K) \\
+ & & & Hot section & $\gamma_t,\ c_{pt}$ & 1.33, 1148 J/(kg\,K) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Cycle model, algorithm and code}
+\label{sec:method}
+% ---------------------------------------------------------------------------
+\subsection{Real cycle}
+The real cycle follows the station-by-station analysis of Mattingly~\cite{mattingly_elements} used in the course. Stagnation quantities are written $T_t$, $P_t$, and $T_0$, $P_0$ are the ambient static temperature and pressure at station 0, taken from the International Standard Atmosphere~\cite{isa}. Component ratios are $\tau_x=T_{t,\mathrm{out}}/T_{t,\mathrm{in}}$ and $\pi_x=P_{t,\mathrm{out}}/P_{t,\mathrm{in}}$. The cold section uses $(\gamma_c, c_{pc}, R_c)$ and the hot section $(\gamma_t, c_{pt}, R_t)$.
+
+\textit{Free stream and inlet.} The pressure recovery falls above Mach 1 according to MIL-E-5007D:
+\begin{gather}
+a_0=\sqrt{\gamma_c R_c T_0},\quad U=M_0a_0,\quad
+\tau_r=1+\tfrac{\gamma_c-1}{2}M_0^2,\quad \pi_r=\tau_r^{\gamma_c/(\gamma_c-1)}\\
+T_{t2}=T_0\tau_r,\quad P_{t2}=P_0\,\pi_r\pi_d,\quad \pi_d=\pi_{d,\max}\,\eta_r,\quad
+\eta_r = \begin{cases}1 & M_0\le 1\\ 1-0.075(M_0-1)^{1.35} & M_0>1\end{cases}
+\end{gather}
+
+\textit{Compressor.}
+\begin{equation}
+\tau_c=1+\frac{\pi_c^{(\gamma_c-1)/\gamma_c}-1}{\eta_c},\qquad T_{t3}=T_{t2}\,\tau_c,\qquad P_{t3}=\pi_c\,P_{t2}
+\end{equation}
+
+\textit{Burner.} With $T_{t4}$ fixed, the fuel--air ratio follows from the energy balance, and $P_{t4}=\pi_b P_{t3}$:
+\begin{equation}
+\tau_\lambda=\frac{c_{pt}T_{t4}}{c_{pc}T_0},\qquad
+f=\frac{\tau_\lambda-\tau_r\tau_c}{\eta_bQ_R/(c_{pc}T_0)-\tau_\lambda}
+\end{equation}
+
+\textit{Turbine.} The turbine drives the compressor, $\eta_m(1+f)\,c_{pt}(T_{t4}-T_{t5})=c_{pc}(T_{t3}-T_{t2})$, so that
+\begin{equation}
+\tau_t=1-\frac{1}{\eta_m(1+f)}\frac{\tau_r}{\tau_\lambda}(\tau_c-1),\qquad
+T_{t5s}=T_{t4}-\frac{T_{t4}-T_{t5}}{\eta_t},\qquad
+P_{t5}=P_{t4}\left(\frac{T_{t5s}}{T_{t4}}\right)^{\frac{\gamma_t}{\gamma_t-1}}
+\end{equation}
+
+\textit{Nozzle.} The convergent nozzle chokes when $P_{t5}/P_0\ge[(\gamma_t+1)/2]^{\gamma_t/(\gamma_t-1)}=1.851$. When choked, the exit is sonic and the exit pressure $P_9>P_0$ gives an additional pressure thrust:
+\begin{equation}
+T_9^{*}=\frac{2T_{t5}}{\gamma_t+1},\quad P_9=\frac{P_{t5}}{1.851},\quad u_9=\sqrt{\eta_n\gamma_t R_t T_9^{*}},\quad
+\frac{A_9}{\mdot_a}=\frac{(1+f)\,R_tT_9^{*}}{P_9\,u_9}
+\end{equation}
+When unchoked, the flow is expanded to $P_9=P_0$, with $T_{9s}=T_{t5}(P_0/P_{t5})^{(\gamma_t-1)/\gamma_t}$ and $u_9=\sqrt{2\eta_nc_{pt}(T_{t5}-T_{9s})}$.
+
+\textit{Performance.}
+\begin{gather}
+F_s=\frac{F}{\mdot_a}=(1+f)u_9-U+\frac{A_9}{\mdot_a}(P_9-P_0),\qquad
+\text{TSFC}=\frac{f}{F_s}\\
+\eta_{th}=\frac{(1+f)u_e^2-U^2}{2fQ_R},\qquad
+\eta_p=\frac{2F_sU}{(1+f)u_e^2-U^2},\qquad
+\eta_o=\eta_p\,\eta_{th}=\frac{F_sU}{fQ_R}
+\end{gather}
+where $u_e=(F_s+U)/(1+f)$ is the equivalent fully expanded exit velocity, which includes the pressure thrust. To convert specific thrust into thrust at altitude, the engine is assumed to run at its sea-level corrected airflow, $\mdot_a=\mdot_{a,\mathrm{SLS}}\,(P_{t2}/P_{t2,\mathrm{SLS}})\sqrt{T_{t2,\mathrm{SLS}}/T_{t2}}$.
+
+\subsection{Ideal cycle}
+The ideal cycle uses the same $\pi_c$ and $T_{t4}$ but assumes isentropic components ($\pi_d=\pi_b=\pi_n=1$), $f\ll1$, a single set of cold-air properties $(\gamma, c_p)$ and complete expansion ($P_9=P_0$)~\cite{mattingly_elements}. With $\tau_c=\pi_c^{(\gamma-1)/\gamma}$, $\tau_\lambda=T_{t4}/T_0$ and $\tau_t=1-\tau_r(\tau_c-1)/\tau_\lambda$:
+\begin{gather}
+\left(\frac{u_9}{a_0}\right)^2=\frac{2}{\gamma-1}\frac{\tau_\lambda}{\tau_r\tau_c}(\tau_r\tau_c\tau_t-1),\qquad
+F_s=a_0\left(\frac{u_9}{a_0}-M_0\right)\\
+f=\frac{c_pT_0}{Q_R}(\tau_\lambda-\tau_r\tau_c),\qquad
+\eta_{th}=1-\frac{1}{\tau_r\tau_c},\qquad
+\eta_p=\frac{2}{1+u_9/U}
+\end{gather}
+
+\subsection{Algorithm}
+The flow chart of the code is shown in Fig.~\ref{fig:flow}. For every flight condition $(M_0,h)$ the cycle is evaluated station by station. A point is rejected if $T_{t3}\ge T_{t4}$ (no heat can be added) or if the net thrust is not positive. After the sweeps, the Mach number of maximum thermal and overall efficiency is found at each altitude on a fine Mach grid ($\Delta M_0=5\times10^{-4}$). The code is written in Python with NumPy and Matplotlib. The core functions are listed in Appendix~\ref{app:code}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.38cm,
+  box/.style={rectangle, draw, rounded corners=2pt, align=center, font=\small, minimum width=5.0cm, minimum height=0.7cm, fill=blue!4},
+  dec/.style={diamond, draw, aspect=2.6, align=center, font=\small, inner sep=1pt, fill=orange!8},
+  term/.style={rectangle, draw, rounded corners=9pt, align=center, font=\small, minimum width=2.6cm, minimum height=0.65cm, fill=black!6},
+  side/.style={rectangle, draw, rounded corners=2pt, align=center, font=\footnotesize, minimum width=2.5cm, minimum height=0.7cm, fill=black!3},
+  arr/.style={-{Latex[length=2mm]}}]
+  % ---- column A
+  \node[term] (start) at (0,0) {Start};
+  \node[box, below=of start] (in) {Read engine data (Table~\ref{tab:inputs})\\and $M_0$, $h$ sweep grids};
+  \node[box, below=of in] (loop) {Next flight condition $(M_0,\,h)$};
+  \node[box, below=of loop] (isa) {ISA: $T_0,\ P_0$;\quad $U=M_0a_0$};
+  \node[box, below=of isa] (inl) {Inlet: $T_{t2},\ P_{t2}$ (MIL-E-5007D)};
+  \node[box, below=of inl] (comp) {Compressor: $\tau_c$, $T_{t3},\ P_{t3}$};
+  \node[dec, below=of comp] (d1) {$T_{t3}<T_{t4}$?};
+  \node[box, below=of d1] (burn) {Burner: $\tau_\lambda$, $f$, $P_{t4}$};
+  \node[side] (inf) at ($(d1)+(4.7,0)$) {Point infeasible};
+  % ---- column B
+  \node[box] (turb) at ($(isa)+(9.0,0)$) {Turbine: $\tau_t$, $T_{t5},\ P_{t5}$};
+  \node[dec, below=of turb] (d2) {$P_{t5}/P_0>1.851$?};
+  \node[side] (ch) at ($(d2)+(-1.6,-1.45)$) {Choked: sonic exit,\\pressure thrust};
+  \node[side] (un) at ($(d2)+(1.6,-1.45)$) {Unchoked: fully\\expanded, $P_9=P_0$};
+  \node[box] (perf) at ($(d2)+(0,-3.0)$) {Performance:\\ $F_s$, TSFC, $\eta_{th}$, $\eta_p$, $\eta_o$};
+  \node[dec, below=of perf] (d3) {$F_s>0$?};
+  \node[box, below=of d3] (store) {Store result};
+  \node[dec, below=of store] (d4) {More points?};
+  \node[box, below=of d4] (post) {Maximum-efficiency locus, figures,\\CSV output, comparison with EngineSim};
+  \node[term, below=of post] (end) {End};
+  % ---- arrows
+  \foreach \a/\b in {start/in,in/loop,loop/isa,isa/inl,inl/comp,comp/d1,turb/d2,perf/d3,store/d4,post/end}
+    \draw[arr] (\a) -- (\b);
+  \draw[arr] (d1) -- node[right,font=\footnotesize]{yes} (burn);
+  \draw[arr] (d1) -- node[above,font=\footnotesize]{no} (inf);
+  \node[circle, draw, inner sep=1.5pt, font=\footnotesize, below=0.3cm of burn] (ca) {A};
+  \node[circle, draw, inner sep=1.5pt, font=\footnotesize, left=0.35cm of turb] (cb) {A};
+  \draw[arr] (burn) -- (ca);
+  \draw[arr] (cb) -- (turb);
+  \draw[arr] (d2.west) -| node[pos=0.25,above,font=\footnotesize]{yes} (ch.north);
+  \draw[arr] (d2.east) -| node[pos=0.25,above,font=\footnotesize]{no} (un.north);
+  \draw[arr] (ch.south) -- (ch.south |- perf.north);
+  \draw[arr] (un.south) -- (un.south |- perf.north);
+  \draw[arr] (d3) -- node[right,font=\footnotesize]{yes} (store);
+  \draw[arr] (d3.west) -| node[pos=0.2,above,font=\footnotesize]{no} (inf.south);
+  \draw[arr] (d4) -- node[right,font=\footnotesize]{no} (post);
+  \draw[arr] (d4.east) -- ++(1.9,0) node[pos=0.5,above,font=\footnotesize]{yes} |- (loop.east);
+  \draw[arr] (inf.north) |- (loop.east);
+\end{tikzpicture}
+\caption{Algorithm flow chart of the cycle-analysis code.}
+\label{fig:flow}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Comparison of the ideal and real cycles}
+\label{sec:idealreal}
+% ---------------------------------------------------------------------------
+Two reference conditions are used throughout: sea-level static (SLS, $M_0=0$, $h=0$) and a typical cruise condition ($M_0=0.85$, $h=10$ km). The station properties of the real cycle at these conditions are given in Table~\ref{tab:stations}, and the ideal and real performance are compared in Table~\ref{tab:idealreal}.
+
+\begin{table}[htbp]
+\centering
+\caption{Real-cycle station properties at the two reference conditions (stagnation values $T_t$, $P_t$; static values at stations 0 and 9).}
+\label{tab:stations}
+\small
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{2}{c}{Station} & \multicolumn{3}{c}{SLS} & \multicolumn{3}{c}{$M_0=0.85$, 10 km} \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-9}
+ & & & $T$ [K] & $P$ [kPa] & & $T$ [K] & $P$ [kPa] & \\
+\midrule
+Free stream (static) & \multicolumn{2}{c}{0} & 288.2 & 101.3 & & 223.2 & 26.4 & \\
+Compressor face    & \multicolumn{2}{c}{2} & 288.2 & 98.3  & & 255.4 & 41.1 & \\
+Compressor exit    & \multicolumn{2}{c}{3} & 540.2 & 688.0 & & 478.8 & 287.9 & \\
+Turbine inlet      & \multicolumn{2}{c}{4} & 1166.0 & 653.6 & & 1166.0 & 273.5 & \\
+Turbine exit       & \multicolumn{2}{c}{5} & 947.4 & 248.8 & & 972.5 & 117.8 & \\
+Nozzle exit (static) & \multicolumn{2}{c}{9} & 815.9 & 134.5 & & 837.5 & 63.7 & \\
+\midrule
+\multicolumn{3}{l}{Nozzle pressure ratio $P_{t5}/P_0$} & \multicolumn{3}{c}{2.46 (choked)} & \multicolumn{3}{c}{4.46 (choked)} \\
+\multicolumn{3}{l}{Exit velocity $u_9$ [m/s]} & \multicolumn{3}{c}{549.5} & \multicolumn{3}{c}{556.7} \\
+\multicolumn{3}{l}{Air mass flow $\mdot_a$ [kg/s]} & \multicolumn{3}{c}{20.0} & \multicolumn{3}{c}{8.89} \\
+\multicolumn{3}{l}{Net thrust $F$ [kN]} & \multicolumn{3}{c}{13.30} & \multicolumn{3}{c}{5.03} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Ideal and real cycle performance at the two reference conditions.}
+\label{tab:idealreal}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{3}{c}{SLS} & \multicolumn{3}{c}{$M_0=0.85$, 10 km} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Quantity & Ideal & Real & Change & Ideal & Real & Change \\
+\midrule
+Specific thrust $F_s$ [N\,s/kg] & 754.2 & 665.1 & $-11.8\%$ & 632.8 & 566.3 & $-10.5\%$ \\
+TSFC [g/(kN\,s)]          & 20.66 & 29.46 & $+42.6\%$ & 26.74 & 37.28 & $+39.4\%$ \\
+Fuel--air ratio $f$       & 0.0156 & 0.0196 & $+25.6\%$ & 0.0169 & 0.0211 & $+24.9\%$ \\
+Thermal efficiency $\eta_{th}$ & 0.427 & 0.259 & $-39.4\%$ & 0.499 & 0.329 & $-34.0\%$ \\
+Propulsive efficiency $\eta_p$ & 0 & 0 & -- & 0.446 & 0.485 & $+8.7\%$ \\
+Overall efficiency $\eta_o$ & 0 & 0 & -- & 0.222 & 0.160 & $-28.3\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The variation with Mach number at sea level and at 10 km is shown in Figs.~\ref{fig:ir_thrust} and~\ref{fig:ir_eff}. The grey band is the loss caused by the irreversibilities. The real cycle needs about 25\% more fuel per kg of air than the ideal cycle. This is mainly because the combustion gas has a higher specific heat than the cold air assumed in the ideal cycle, with smaller contributions from the burner efficiency and the fuel mass; the higher compressor exit temperature of the real cycle partly offsets it. The specific thrust is lower because the compressor and turbine inefficiencies leave less pressure at the turbine exit, and the inlet, burner and nozzle losses reduce it further. As a result the specific thrust is 10--12\% lower and the TSFC about 40\% higher in the subsonic range. The differences grow with Mach number, because the inlet recovery falls above Mach 1 and the compressor exit temperature approaches $T_{t4}$.
+
+The real propulsive efficiency is slightly higher than the ideal one at cruise. This is expected: the real exhaust velocity is lower, so less kinetic energy is left in the jet for a given flight speed. The gain is much smaller than the loss in thermal efficiency, so the overall efficiency of the real cycle is still 28\% lower.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{fig3a_ideal_vs_real_thrust_TSFC.png}
+\caption{Ideal and real cycle: specific thrust and TSFC vs Mach number at sea level (solid) and 10 km (dashed).}
+\label{fig:ir_thrust}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig3b_ideal_vs_real_efficiencies.png}
+\caption{Ideal and real cycle: thermal, propulsive and overall efficiency vs Mach number at sea level (solid) and 10 km (dashed). The ideal thermal efficiency, $\eta_{th}=1-1/(\tau_r\tau_c)$, does not depend on altitude, so the two ideal curves coincide.}
+\label{fig:ir_eff}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Parametric and sensitivity analysis of the real cycle}
+\label{sec:param}
+% ---------------------------------------------------------------------------
+\subsection{Effect of flight Mach number}
+Figures~\ref{fig:mach_thrust} and~\ref{fig:mach_eff} show the real-cycle performance for $0\le M_0\le 2$ at seven altitudes between 0 and 12 km.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{fig1a_thrust_TSFC_vs_mach.png}
+\caption{Real cycle: specific thrust and TSFC vs flight Mach number at different altitudes.}
+\label{fig:mach_thrust}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig1b_efficiencies_vs_mach.png}
+\caption{Real cycle: efficiencies vs flight Mach number. The markers and the dotted line mark the maximum at each altitude.}
+\label{fig:mach_eff}
+\end{figure}
+
+The specific thrust falls continuously with Mach number. The jet velocity changes little, while the ram drag $\mdot_a U$ grows linearly with the flight speed $U$. In addition, the ram temperature rise increases $T_{t3}$, which reduces the temperature rise available in the burner for a fixed $T_{t4}$. At sea level the thrust reaches zero near $M_0=2.2$. The TSFC rises with Mach number for the same reasons and increases steeply as the thrust approaches zero.
+
+The propulsive efficiency increases with $M_0$ because the flight velocity approaches the jet velocity. The thermal efficiency first increases, as the ram compression raises the overall cycle pressure ratio, and then decreases at high Mach number, where the inlet losses grow and the heat addition becomes small. The overall efficiency is the product of these two and has a maximum. The Mach numbers of maximum efficiency are given in Table~\ref{tab:locus} and Fig.~\ref{fig:optimum}.
+
+\begin{table}[htbp]
+\centering
+\caption{Mach number of maximum thermal and overall efficiency at each altitude.}
+\label{tab:locus}
+\small
+\begin{tabular}{ccccc}
+\toprule
+ & \multicolumn{2}{c}{Thermal efficiency} & \multicolumn{2}{c}{Overall efficiency} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Altitude [km] & $M_0$ at max. & $\eta_{th,\max}$ & $M_0$ at max. & $\eta_{o,\max}$ \\
+\midrule
+0  & 1.192 & 0.309 & 1.540 & 0.239 \\
+3  & 1.262 & 0.324 & 1.642 & 0.249 \\
+6  & 1.326 & 0.337 & 1.745 & 0.257 \\
+8  & 1.368 & 0.345 & 1.815 & 0.261 \\
+10 & 1.408 & 0.351 & 1.886 & 0.264 \\
+11 & 1.427 & 0.354 & 1.923 & 0.266 \\
+12 & 1.427 & 0.354 & 1.923 & 0.266 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.55\textwidth]{fig1c_optimum_mach_vs_altitude.png}
+\caption{Mach number of maximum thermal and overall efficiency vs altitude (labels give the maximum value).}
+\label{fig:optimum}
+\end{figure}
+
+The optimum Mach number for overall efficiency (1.54 at sea level, 1.92 at 11 km) is higher than that for thermal efficiency, because the propulsive efficiency keeps increasing with speed. Both optima move to higher Mach numbers with altitude, since a lower ambient temperature delays the point where $T_{t3}$ approaches $T_{t4}$. Above 11 km the static temperature is constant, so the 11 and 12 km results are identical.
+
+\subsection{Effect of altitude}
+Figures~\ref{fig:alt_thrust} and~\ref{fig:alt_eff} show the performance against altitude for five Mach numbers. The specific thrust increases with altitude up to the tropopause because the colder ambient air gives a lower $T_{t3}$ and therefore a larger temperature rise in the burner for the same $T_{t4}$. The TSFC decreases for the same reason. Above 11 km all per-unit-mass quantities are constant. The net thrust nevertheless falls steeply with altitude because the air mass flow decreases with density: at $M_0=0.85$ and 10 km it is 5.0 kN, compared with 13.3 kN at sea-level static.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig2a_thrust_TSFC_vs_altitude.png}
+\caption{Real cycle: specific thrust, TSFC and net thrust vs altitude at fixed Mach numbers (dashed line: tropopause).}
+\label{fig:alt_thrust}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig2b_efficiencies_vs_altitude.png}
+\caption{Real cycle: efficiencies vs altitude at fixed Mach numbers.}
+\label{fig:alt_eff}
+\end{figure}
+
+\subsection{Sensitivity to the assumed inputs}
+\label{sec:sens}
+Since the component efficiencies are assumed, the sensitivity of the cruise performance to each input was evaluated by changing one input at a time (Fig.~\ref{fig:sens}). The turbine inlet temperature has by far the largest effect: +50 K increases the specific thrust by 5.2\%, about five times more than a 0.02 change in any efficiency. A higher compressor pressure ratio has almost no effect on the specific thrust at this condition but reduces the TSFC. The component efficiencies each change the results by roughly 0.5--1\%. The uncertainty in the assumed efficiencies is therefore much less important than the turbine inlet temperature, which is taken from published data.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{fig4_sensitivity.png}
+\caption{Change in specific thrust and TSFC at cruise for a small change in one input at a time.}
+\label{fig:sens}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Comparison with NASA EngineSim and published data}
+\label{sec:validation}
+% ---------------------------------------------------------------------------
+\subsection{EngineSim}
+NASA's EngineSimU 1.8a~\cite{enginesim} was run in Design Mode for a turbojet with the afterburner off and the inputs of Table~\ref{tab:inputs} (Fig.~\ref{fig:screenshot}). Design Mode is the equivalent of the present analysis: $\pi_c$ and $T_{t4}$ are held fixed and the cycle is recomputed at each flight condition.
+
+Entering points one at a time in the applet is slow, so the EngineSim turbojet calculation was re-implemented in Python, line by line from NASA's published Java source~\cite{bga}. The re-implementation reproduces the applet to within 0.2\% (Table~\ref{tab:port}) and was then used to run EngineSim over the same Mach--altitude grid as the present code.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{enginesim_screenshot.png}
+\caption{EngineSimU 1.8a with the J85-GE-5 inputs at $M_0=1.0$, $h=3$ km.}
+\label{fig:screenshot}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Check of the Python re-implementation of EngineSim against the online applet.}
+\label{tab:port}
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{EngineSim J85 model, SLS} & \multicolumn{2}{c}{Present inputs, $M_0=1$, 3 km} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Output & Applet & Python & Applet & Python \\
+\midrule
+Specific thrust $F_s$ [N\,s/kg] & 682.1 & 682.2 & 461.2 & 462.0 \\
+Exit velocity $u_9$ [m/s]       & 679 & 679.6 & 783 & 784 \\
+Exit temperature $T_9$ [K]      & 805 & 805.7 & 650 & 651 \\
+Exit pressure $P_9$ [kPa]       & 133.27 & 133.3 & 151.14 & 151.4 \\
+$P_{t5}/P_{t2}$     & 2.491 & 2.491 & 2.222 & 2.225 \\
+Thermal efficiency $\eta_{th}$ & 0.311 & 0.312 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The present code and EngineSim are compared in Fig.~\ref{fig:esim} and Table~\ref{tab:esim}. The compressor and turbine exit temperatures agree within 1\%, and the specific thrust agrees within 2\% for subsonic flight. The fuel--air ratio, TSFC and thermal efficiency differ by 15--30\% in subsonic flight and by more at supersonic speeds, and the specific thrust also differs increasingly above Mach 1.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig5_code_vs_enginesim.png}
+\caption{Present code (solid) and EngineSim (dashed) with identical inputs at sea level and 10 km. The shading shows the difference between the two.}
+\label{fig:esim}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Present code vs EngineSim with identical inputs.}
+\label{tab:esim}
+\small
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{2}{c}{SLS} & \multicolumn{2}{c}{$M_0=0.85$, 10 km} & \multicolumn{2}{c}{$M_0=1.2$, 0 km} & \multicolumn{2}{c}{$M_0=1.6$, 10 km} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Quantity & Code & ESim & Code & ESim & Code & ESim & Code & ESim \\
+\midrule
+$F_s$ [N\,s/kg] & 665.1 & 657.6 & 566.3 & 577.2 & 360.8 & 377.8 & 391.4 & 447.2 \\
+TSFC [g/(kN\,s)]      & 29.46 & 24.58 & 37.28 & 30.30 & 43.63 & 33.55 & 44.23 & 31.54 \\
+$f$                   & 0.0196 & 0.0162 & 0.0211 & 0.0175 & 0.0157 & 0.0127 & 0.0173 & 0.0141 \\
+$\eta_{th}$           & 0.259 & 0.315 & 0.329 & 0.419 & 0.309 & 0.413 & 0.348 & 0.516 \\
+$\eta_p$              & 0 & 0 & 0.485 & 0.469 & 0.709 & 0.688 & 0.728 & 0.688 \\
+$T_{t3}$ [K]          & 540 & 540 & 479 & 481 & 696 & 689 & 633 & 629 \\
+$T_{t5}$ [K]          & 947 & 949 & 973 & 973 & 883 & 888 & 909 & 913 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The source code shows three modelling differences that explain these results:
+\begin{enumerate}
+\item \textbf{Fuel--air ratio.} The heat required to raise air from 540 K to 1166 K is about 693 kJ/kg from air tables~\cite{cengel}. The present code, using $c_{pt}T_{t4}-c_{pc}T_{t3}$, gives 796 kJ/kg (15\% high), because the hot-gas $c_p$ is applied over the whole temperature range. EngineSim uses a single $c_p$ evaluated at $T_{t3}$ and obtains 658 kJ/kg (5\% low). This explains most of the TSFC and thermal-efficiency difference.
+\item \textbf{Nozzle.} The present code models the J85's convergent nozzle, which is choked at all conditions studied. EngineSim calculates the exhaust velocity as if the flow were fully expanded to ambient pressure, while still adding a small pressure-thrust term based on a choked exit. This corresponds to a better nozzle than the J85 has, and the difference grows with nozzle pressure ratio, i.e.\ with Mach number and altitude.
+\item \textbf{Smaller effects.} EngineSim uses temperature-dependent $\gamma$ and $c_p$, and neglects the fuel mass and the mechanical efficiency in the turbine work balance. These change the station temperatures by less than 1\%.
+\end{enumerate}
+
+\subsection{Published engine data}
+Table~\ref{tab:real} compares both models with the published sea-level-static performance of the J85-GE-17, which has the same core as the -5 without the afterburner.
+
+\begin{table}[htbp]
+\centering
+\caption{Sea-level static performance compared with published data (20 kg/s).}
+\label{tab:real}
+\small
+\begin{tabular}{lccc}
+\toprule
+ & J85-GE-17~\cite{mattingly_design} & Present code & EngineSim \\
+\midrule
+Thrust $F$ [kN]            & 12.68 & 13.30 ($+4.9\%$) & 13.15 ($+3.7\%$) \\
+Specific thrust $F_s$ [N\,s/kg]  & 635   & 665 ($+4.7\%$) & 658 ($+3.6\%$) \\
+TSFC [g/(kN\,s)]           & 28.0  & 29.5 ($+5.2\%$) & 24.6 ($-12.2\%$) \\
+Fuel--air ratio            & 0.0178 & 0.0196 ($+10\%$) & 0.0162 ($-9\%$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both models predict the thrust within 5\%. The present code is closer for the TSFC, but partly because its overestimate of the fuel requirement compensates for losses that neither model includes, such as compressor bleed, turbine cooling flows and accessory power extraction.
+
+% ---------------------------------------------------------------------------
+\section{Discussion and conclusions}
+\label{sec:discussion}
+% ---------------------------------------------------------------------------
+A cycle-analysis code for the GE J85-GE-5 turbojet was written and used to study the effect of flight Mach number and altitude. The main conclusions are:
+\begin{itemize}
+\item The specific thrust decreases with Mach number because of ram drag and the rising compressor exit temperature, and reaches zero near $M_0=2.2$ at sea level. The TSFC increases with Mach number.
+\item The overall efficiency has a maximum between $M_0=1.54$ (sea level) and $M_0=1.92$ (11 km). The thermal efficiency peaks at lower Mach numbers, 1.19 to 1.43.
+\item Specific thrust and efficiencies improve with altitude up to the tropopause because of the lower ambient temperature, and are constant above it. The net thrust falls with altitude because of the lower air density.
+\item The component losses reduce the specific thrust by 10--12\% and increase the TSFC by about 40\% compared with the ideal cycle.
+\item The turbine inlet temperature is the most influential input. The assumed component efficiencies each affect the results by about 1\%.
+\item The code agrees with EngineSim within 1\% for the station temperatures and within 2\% for the subsonic specific thrust. The remaining differences come from the fuel--air ratio formula and the nozzle model. Both models predict the published sea-level thrust within 5\%.
+\end{itemize}
+
+The analysis has some limitations. The compressor pressure ratio and turbine inlet temperature are held constant at every flight condition, so the results describe a family of engines designed for each condition rather than the off-design behaviour of one engine, in which $\pi_c$ and $\mdot_a$ would change with the operating point. The two-$c_p$ fuel--air ratio formula overestimates the fuel requirement; using a mean $c_p$ between $T_{t3}$ and $T_{t4}$ would be more accurate. Bleed air, turbine cooling and the afterburner are not modelled. Finally, the T-38 powered by the J85-GE-5 has a maximum speed of Mach 1.08 at sea level~\cite{usaf}, so the results at higher Mach numbers show trends of the cycle rather than operating points of the actual aircraft.
+
+% ---------------------------------------------------------------------------
+\begin{thebibliography}{9}
+\small
+\bibitem{mattingly_design} J.~D.~Mattingly, W.~H.~Heiser, D.~T.~Pratt, \textit{Aircraft Engine Design}, 2nd ed., AIAA, 2002, Appendix C, Table C.1.
+\bibitem{mattingly_elements} J.~D.~Mattingly, \textit{Elements of Propulsion: Gas Turbines and Rockets}, AIAA, 2006.
+\bibitem{enginesim} NASA Glenn Research Center, \textit{EngineSimU 1.8a -- Engine Parameter Interactive}, \url{https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/enginesimu/}.
+\bibitem{bga} NASA, \textit{Beginner's Guide to Aeronautics simulations} (source code of EngineSimU, Turbo.java), \url{https://github.com/nasa/BGA}.
+\bibitem{wiki} \textit{General Electric J85}, Wikipedia, \url{https://en.wikipedia.org/wiki/General_Electric_J85}.
+\bibitem{dtic} Defense Technical Information Center, J85 engine development history, report ADP010433, \url{https://apps.dtic.mil/sti/tr/pdf/ADP010433.pdf}.
+\bibitem{usaf} U.S. Air Force, \textit{T-38 Talon fact sheet}, \url{https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104569/t-38-talon/}.
+\bibitem{cengel} Y.~A.~\c{C}engel, M.~A.~Boles, \textit{Thermodynamics: An Engineering Approach}, McGraw-Hill, Table A-17 (ideal-gas properties of air).
+\bibitem{isa} \textit{U.S. Standard Atmosphere, 1976}, NOAA/NASA/USAF, 1976.
+\end{thebibliography}
+
+% ---------------------------------------------------------------------------
+\appendix
+\section{Code}
+\label{app:code}
+
+The engine data and the cycle functions of \texttt{turbojet\_task2\_maximum\_locus.py} are listed below. The complete code is available in \href{https://indianinstituteofscience-my.sharepoint.com/:f:/g/personal/nirmita_iisc_ac_in/IgAoAB-TJtdlSqji86n1b1WYAQ0hEx0lIaZWG_TkybL22js?e=lManuk}{this OneDrive folder}. The folder contains three files:
+\begin{itemize}
+\item \texttt{turbojet\_task2\_maximum\_locus.py}: real and ideal cycle analysis, Mach and altitude sweeps, maximum-efficiency locus, and Figs.~\ref{fig:ir_thrust}--\ref{fig:alt_eff};
+\item \texttt{enginesim\_port.py}: Python re-implementation of NASA EngineSimU 1.8a (turbojet, Design Mode), translated from NASA's published Java source~\cite{bga};
+\item \texttt{compare\_enginesim.py}: comparison of the present code with EngineSim over the Mach--altitude grid (Fig.~\ref{fig:esim} and Table~\ref{tab:esim}), with output to an Excel file.
+\end{itemize}
+The scripts require Python~3 with NumPy and Matplotlib (and \texttt{openpyxl} for the Excel output). Running \texttt{python turbojet\_task2\_maximum\_locus.py} reproduces the figures and tables of Sections~\ref{sec:idealreal} and~\ref{sec:param}, and \texttt{python compare\_enginesim.py} reproduces the comparison in Section~\ref{sec:validation}.
+
+\lstinputlisting[firstline=34,lastline=51,firstnumber=34]{code/turbojet_task2_maximum_locus.py}
+\lstinputlisting[firstline=107,lastline=234,firstnumber=107]{code/turbojet_task2_maximum_locus.py}
+
+\end{document}
