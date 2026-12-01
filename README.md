@@ -2,7 +2,7 @@
 
 AE 203 course assignment, Task 2 (Group 1). Cycle analysis of a single-spool turbojet as a function of flight Mach number $M_0$ and altitude $h$, applied to the General Electric J85-GE-5 (afterburner off), and compared with NASA EngineSim and published engine data.
 
-The code computes the real and ideal cycles station by station (Mattingly notation, as used in the course) and gives specific thrust $F_s$, TSFC, and thermal, propulsive and overall efficiencies over $0 \le M_0 \le 2$ and $0$–$16$ km.
+The code computes the real and ideal cycles station by station (Mattingly notation, as used in the course) and gives specific thrust $F_s$, TSFC, and thermal, propulsive and overall efficiencies over $0 \le M_0 \le 2$ and altitudes from 0 to 16 km.
 
 ## Repository structure
 
